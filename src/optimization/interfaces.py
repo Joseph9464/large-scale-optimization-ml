@@ -34,6 +34,8 @@ class IterationMetrics:
     elapsed_seconds: float
     residual: float | None = None
     sample_gradient_evaluations: int | None = None
+    primal_residual: float | None = None
+    dual_residual: float | None = None
 
 
 @dataclass(frozen=True, eq=False)

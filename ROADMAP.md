@@ -11,6 +11,8 @@
 | 7 | Image inverse problems and optional neural extension | Verify reconstruction metrics; document the scope of convex guarantees |
 | 8 | Executed notebooks, scientific report, interview guide and portfolio | Reproduce the evidence and compile the final documents |
 
-**Phase 1 implemented.** Scientific priority goes to accelerated, proximal
-and splitting methods. Future experiments report iterate errors, objective
-gaps, and computational budgets separately.
+The convex implementation and experimental workflow cover all eight phases.
+The optional neural-network extension is deferred. Direct external verification
+of the Triple Momentum source and other bibliographic metadata remains open
+because publisher and arXiv access was blocked. Numerical recurrence tests,
+reference solves, repeated experiments and the compiled documents are available.

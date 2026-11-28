@@ -1,0 +1,52 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,graphicx}
+\usepackage[margin=25mm]{geometry}
+\IfFileExists{results/figures/conditioning.pdf}{\def\figdir{results/figures/}}%
+{\def\figdir{../results/figures/}}
+\title{Research portfolio brief\\Numerical optimization for machine learning}
+\author{Joseph (Joseph9464)\\Master 2 ACSYON, University of Limoges}
+\date{November 2026}
+\begin{document}
+\maketitle
+\section*{Project}
+I implemented and tested a Python library for first-order acceleration,
+proximal and splitting methods, quasi-Newton updates and stochastic
+optimization. The portfolio connects mathematical assumptions to
+reproducible experiments and includes small tests with analytical
+solutions. The code uses NumPy and SciPy for the optimizer primitives.
+
+\section*{Engineering work}
+\begin{itemize}
+\item Controlled-spectrum matrix-free quadratics up to 100,000 variables.
+\item Dense and sparse regression, LASSO optimality diagnostics, and
+stable logistic loss with comparable individual-gradient budgets.
+\item Masked image reconstruction with an orthonormal cosine transform.
+\item Reproducible CSV traces, visualizations, tests and executed notebooks.
+\end{itemize}
+
+\section*{A result I can explain}
+On a quadratic with condition number 1000, ordinary gradient
+descent remains far above the numerical floor after 1,200 gradients.
+The faster methods exploit curvature information to move along
+poorly conditioned directions. The spectral test helps explain the
+behavior and does not replace testing on less structured operators.
+
+\clearpage
+\section*{Evidence}
+\begin{center}
+\includegraphics[width=.82\linewidth]{\figdir conditioning.pdf}
+\end{center}
+Small LASSO instances are checked against a CVXPY numerical reference.
+Public classification uses train-only standardization, held-out F1
+and a fixed learning-rate and batch-size grid. The synthetic image
+example improves mean PSNR from 12.50 to 22.26 dB under the observed
+protocol.
+
+\section*{Next research questions}
+I would expand the sparse problems, compare more advanced
+preconditioners and evaluate robustness to stochastic tuning and
+finite numerical precision. The current benchmark uses three seeds
+and a restricted matrix family, so the results characterize the
+specified experiments.
+\end{document}

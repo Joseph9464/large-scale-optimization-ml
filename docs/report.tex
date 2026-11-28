@@ -1,0 +1,316 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx}
+\usepackage[margin=24mm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\IfFileExists{results/figures/conditioning.pdf}{\def\figdir{results/figures/}}%
+{\def\figdir{../results/figures/}}
+\title{Large-Scale Optimization Algorithms for Machine Learning:
+Mathematical Foundations, Convergence Analysis and Numerical Experiments}
+\author{Joseph (Joseph9464)\\Master 2 Mathematics and Applications, ACSYON\\University of Limoges}
+\date{November 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We develop NumPy and SciPy implementations of numerical optimization
+algorithms and compare them on structured quadratics, regression and
+image inverse problems. Controlled spectra permit analytical references
+and a matrix-free scaling ladder up to 100,000 variables. Convex composite
+experiments compare four methods against a numerical LASSO reference.
+Stochastic experiments use a public binary classification dataset and
+count individual gradient evaluations. Image reconstruction with a
+cosine-domain prior increases mean PSNR from 12.50 to 22.26 dB in the
+synthetic test. The results describe a small reproducible protocol and
+the regimes for which each mathematical claim applies.
+\end{abstract}
+
+\section{Introduction}
+An optimizer may be limited by conditioning, oracle cost, composite
+structure or memory. A comparison of iteration counts alone conflates
+these factors. This independent academic study separates full and
+sample gradient counts, wall-clock time and memory measurements. It
+also distinguishes optimization loss from predictive and reconstruction
+quality.
+
+The study starts with an SPD matrix whose eigenvalues and inverse are
+available without storing a dense matrix. It progresses to regression
+with smooth and nonsmooth penalties, a finite-sum stochastic objective,
+and a masked noisy reconstruction. All data except the public
+classification dataset are synthetic. The contribution is an
+implementation, validation suite and experimental protocol for
+established optimization techniques.
+
+\section{Mathematical foundations}
+The controlled quadratic is $f(x)=x^\top Qx/2-b^\top x$ with
+$Q=HDH$, $H=I-2vv^\top$ and $\|v\|=1$. Since $H^\top H=I$, the
+positive diagonal entries of $D$ give the spectrum, with extrema
+$\mu$ and $L$. The condition number is $L/\mu$.
+The minimizer is $x^*=HD^{-1}Hb$. Its gap is computed as
+$\|D^{1/2}H(x-x^*)\|^2/2$ to avoid cancellation.
+Dense reference solves verify this operator on small inputs.
+
+\clearpage
+\subsection{Descent and optimality}
+Integrating the gradient along a step $h$ and applying its Lipschitz
+bound gives
+\[
+ f(x+h)\le f(x)+\nabla f(x)^\top h+\tfrac L2\|h\|^2.
+\]
+With $h=-\nabla f(x)/L$ the decrease is at least
+$\|\nabla f(x)\|^2/(2L)$. Convex support at $x$ and the identity
+for $\|x+h-x^*\|^2$ give
+\[
+ f(x+h)-f^*\le\tfrac L2(\|x-x^*\|^2-\|x+h-x^*\|^2).
+\]
+Telescoping and monotonicity yield the last-iterate rate $O(1/k)$.
+Under strong convexity, minimize the quadratic lower model to obtain
+$\|\nabla f(x)\|^2\ge2\mu(f(x)-f^*)$. Combining with the same
+descent estimate gives the function-value contraction $1-\mu/L$.
+References \cite{boyd,nesterov} give the convex analysis context.
+
+For the composite objective $F=f+g$, convex optimality requires
+$0\in\nabla f(x)+\partial g(x)$. For $g(x)=\lambda\|x\|_1$, nonzero
+coordinates have $\nabla_jf(x)=-\lambda\operatorname{sgn}(x_j)$.
+For zero coordinates $|\nabla_jf(x)|\le\lambda$. Weak duality follows
+by minimizing the Lagrangian for fixed dual multipliers. Relative
+interior qualifications recover strong duality for the convex split
+form.
+
+\section{First-order and accelerated methods}
+GD uses step $1/L$. Armijo starts at one and backtracks by halves
+until the decrease exceeds $10^{-4}\alpha\|\nabla f\|^2$.
+Heavy Ball adds $\beta(x_k-x_{k-1})$ at the current point.
+The quadratic spectral tuning places the characteristic roots using
+$\alpha=4/(\sqrt L+\sqrt\mu)^2$ and
+$\beta=((\sqrt L-\sqrt\mu)/(\sqrt L+\sqrt\mu))^2$.
+That spectral statement concerns quadratic objectives.
+Nesterov queries at an extrapolated point and then uses a gradient
+step $1/L$ with $\beta=(\sqrt L-\sqrt\mu)/(\sqrt L+\sqrt\mu)$.
+
+\clearpage
+\subsection{Triple Momentum}
+For a smooth strongly convex objective with valid constants, set
+$\rho=1-\sqrt{\mu/L}$ and use the parameterization attributed to
+Van Scoy, Freeman and Lynch \cite{triple}:
+\[
+ \alpha=\frac{1+\rho}{L},\quad
+ \beta=\frac{\rho^2}{2-\rho},\quad
+ \gamma=\frac{\rho^2}{(1+\rho)(2-\rho)},\quad
+ \delta=\frac{\rho^2}{1-\rho^2}.
+\]
+Initialize $\xi_{-1}=\xi_0$. With $d_k=\xi_k-\xi_{k-1}$, the loop is
+\begin{align*}
+ y_k&=\xi_k+\gamma d_k,\\
+ \xi_{k+1}&=\xi_k+\beta d_k-\alpha\nabla f(y_k),\\
+ x_{k+1}&=\xi_{k+1}+\delta(\xi_{k+1}-\xi_k).
+\end{align*}
+There is one gradient query and three distinct roles for the iterates.
+An iterate bound of the form $C\rho^k$ implies an objective-gap bound
+$LC^2\rho^{2k}/2$ at the same iterate by smoothness and stationarity at
+the optimizer. Here we use the squared-rate slope as a visual guide,
+without claiming its anchored intercept is a certified bound.
+Direct source inspection was blocked by the runtime network. The
+recurrence is therefore numerically validated and pending independent
+verification against the article.
+
+\section{Proximal and splitting methods}
+Define $\operatorname{prox}_{\tau g}(u)$ as the minimizer of
+$g(x)+\|x-u\|^2/(2\tau)$. For the L1 norm the minimum lies at zero
+when $|u_j|\le\tau\lambda$, and elsewhere solving the signed first-order
+condition gives $\operatorname{sgn}(u_j)(|u_j|-\tau\lambda)_+$.
+The proximal map is the resolvent of the scaled subdifferential.
+Monotonicity follows by adding the two supporting inequalities for
+distinct graph points \cite{parikh}.
+
+ISTA evaluates the proximal majorization step at the current point.
+FISTA queries that step at an extrapolation and updates
+$t^+=(1+\sqrt{1+4t^2})/2$. Under convexity and step $1/L$, the
+three-point inequality supplies a telescoping objective bound for ISTA.
+The identity $(t^+)^2-t^+=t^2$ permits the accelerated weighted
+bound for FISTA \cite{fista}. The $O(1/k)$ and $O(1/k^2)$ rates
+are objective rates, and the latter need not decrease each iteration.
+
+\clearpage
+\subsection{Consensus splitting}
+For $\min f(x)+g(z)$ with $x=z$, add a quadratic term
+$\rho\|x-z\|^2/2$ to the Lagrangian. Alternating the minimizations
+and scaling the multiplier gives ADMM \cite{admm}:
+\[
+ x^+=\operatorname{prox}_{f/\rho}(z-u),\qquad
+ z^+=\operatorname{prox}_{g/\rho}(x^++u),\qquad u^+=u+x^+-z^+.
+\]
+Monitor primal residual $x^+-z^+$ and dual residual
+$\rho(z^+-z)$. Douglas--Rachford on the sum computes
+$x=\operatorname{prox}_{f/\rho}(s)$,
+$z=\operatorname{prox}_{g/\rho}(2x-s)$ and $s^+=s+z-x$.
+This is a fixed-point iteration involving two reflected resolvents.
+The algorithm returns the proximal output, rather than the auxiliary
+state. For dense squared loss the proximal step uses a cached
+Cholesky factor of $A^\top A/n+(\rho+\lambda_2)I$. Factorization
+uses quadratic storage and cubic cost in feature dimension once the
+Gram matrix is constructed. These split solvers target small references.
+
+\section{Quasi-Newton methods}
+For a smooth objective, let $s=x^+-x$ and $y=\nabla f(x^+)-\nabla f(x)$.
+BFGS updates the inverse approximation with
+\[
+ H^+=(I-rsy^\top)H(I-rys^\top)+rss^\top,\qquad r=(s^\top y)^{-1}.
+\]
+The update satisfies the secant equation and preserves positive
+definiteness with positive curvature. L-BFGS retains only $m$ recent
+pairs and computes products using two loops, reducing storage from
+$O(d^2)$ to $O(md)$. Both implementations use Armijo and skip
+unsuitable curvature pairs. Classical superlinear results require
+additional assumptions and are not inferred for this line search
+\cite{nocedal}.
+
+\section{Stochastic optimization}
+Uniform mini-batches estimate the empirical gradient. Momentum
+accumulates the update direction exponentially. SVRG uses the paired
+difference $g_B(x)-g_B(\tilde x)+\nabla F(\tilde x)$, whose
+expectation is $\nabla F(x)$ \cite{svrg}. Its full refresh costs $n$
+samples and each paired update costs $2B$. Adam estimates first
+and second moments, applies bias corrections and rescales by
+$\sqrt{\hat v}+\epsilon$ \cite{adam}. The logistic experiment uses
+finite budgets with fixed settings, without invoking asymptotic
+convergence for those settings.
+
+\clearpage
+\section{Experimental protocol}
+Three seeds and zero initializations are used throughout.
+The conditioning study compares equal full-gradient budgets on
+quadratics at four condition numbers. Stable final gaps, distances
+and gradient norms are kept separately. LASSO varies the penalty and
+compares analytical KKT residuals against a CVXPY/Clarabel numerical
+reference. Iteration comparisons across splitting and gradient
+methods are descriptive because their primitives differ.
+
+Logistic regression uses stratified train/test splits of the public
+Wisconsin Diagnostic Breast Cancer dataset distributed with
+scikit-learn. Scaling is fit only on training data. A declared grid
+varies step and batch size under a budget of four training passes.
+The SciPy numerical reference is checked for stationarity. Monitoring
+the full objective adds work beyond counted sample gradients.
+
+Scaling uses 50 updates, measurements at 100 through 100,000 variables
+and separate wall time and traced-memory runs. The image experiment
+reconstructs a 64-by-64 synthetic phantom from Gaussian noise and
+missing pixels. It minimizes
+\[
+ \tfrac12\|M(W^\top x-b)\|^2+\lambda\|x\|_1,
+\]
+where $W$ is the orthonormal cosine transform and $M$ is a diagonal
+observation mask. The smooth term has Lipschitz bound one.
+Image quality uses clipped reconstructions and a known ground truth.
+
+\section{Numerical results}
+\subsection{Conditioning}
+At condition number 1000 and 1,200 gradients, the median GD gap is
+0.132. The other three methods reach gaps near numerical precision
+on these instances. A slope at the numerical floor cannot identify
+an asymptotic rate.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.76\linewidth]{\figdir conditioning.pdf}
+\caption{Final objective gap by condition number, reported as medians across three seeds.}
+\end{figure}
+
+\clearpage
+\subsection{Nonsmooth optimization and scaling}
+With at most 200 updates, median LASSO KKT residuals range from
+$9.56\,10^{-10}$ to $3.75\,10^{-9}$ across methods and test cases.
+The sparsity diagnostic counts entries above $10^{-6}$.
+Scaling reaches 100,000 variables on the matrix-free design.
+Median traced allocations for 50 steps were about 7.21 MB,
+excluding preallocated inputs. This does not measure whole-process RSS.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.69\linewidth]{\figdir sparsity.pdf}
+\caption{LASSO cardinality along the regularization grid.}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=.69\linewidth]{\figdir scalability.pdf}
+\caption{Measured wall times for 50 matrix-free updates.}
+\end{figure}
+
+\clearpage
+\subsection{Classification and reconstruction}
+For batch 16 and step 0.02, mean held-out F1 and mean training
+objective are shown below. The full grid is archived. SVRG spends
+part of its budget on full gradients, and its rank depends on
+snapshot overhead and tuning.
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Method & Mean F1 & Mean train objective\\
+\midrule
+SGD & 0.954 & 0.194\\
+Momentum & 0.970 & 0.123\\
+SVRG & 0.946 & 0.333\\
+Adam & 0.974 & 0.123\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Across three masks the two proximal methods improve mean PSNR from
+12.50 to 22.26 dB. Mean SSIM increases from 0.187 to 0.394.
+The same endpoint quality here does not imply identical transient
+behavior. The phantom favors smooth structure with sharp edges and
+is a restricted model of real images.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{\figdir imaging.pdf}
+\caption{Synthetic example with ground truth, zero filling, ISTA and FISTA.}
+\end{figure}
+
+\section{Discussion and limitations}
+The quadratic eigenbasis uses one reflector and is a restricted
+test family. The sparse support in Ridge and logistic regression
+avoids dense design conversions, while the split LASSO references
+still use dense factorization. The three-seed results are descriptive.
+The dataset is small, and the grid does not support population
+claims about stochastic methods. Timings depend on hardware and
+include monitoring. The image study covers synthetic masks and one
+prior. Neural and decision-focused extensions would require their
+own assumptions and diagnostics.
+
+\clearpage
+\section{Conclusion and future work}
+Controlled objectives and independent references separate numerical
+correctness from performance. The study demonstrates accelerated
+behavior on ill-conditioned quadratics, composite optimization,
+finite-sum comparisons and a reproducible inverse problem.
+A larger future study could use alternate orthogonal transforms,
+sparse least-squares proximal subproblems, broader public datasets
+and more extensive learning-rate and snapshot sweeps. Nonconvex
+network experiments would require separate empirical and theoretical
+interpretation.
+
+\begin{thebibliography}{9}
+\bibitem{boyd} S.~Boyd and L.~Vandenberghe. \emph{Convex Optimization}.
+Cambridge University Press, 2004.
+\bibitem{nocedal} J.~Nocedal and S.~J. Wright. \emph{Numerical Optimization}.
+Second edition, Springer, 2006.
+\bibitem{nesterov} Y.~Nesterov. \emph{Introductory Lectures on Convex
+Optimization: A Basic Course}. Kluwer, 2004.
+\bibitem{fista} A.~Beck and M.~Teboulle. A fast iterative shrinkage-thresholding
+algorithm for linear inverse problems. \emph{SIAM Journal on Imaging Sciences}, 2009.
+\bibitem{admm} S.~Boyd, N.~Parikh, E.~Chu, B.~Peleato and J.~Eckstein.
+Distributed optimization and statistical learning via the alternating
+direction method of multipliers. \emph{Foundations and Trends in Machine Learning}, 2011.
+\bibitem{parikh} N.~Parikh and S.~Boyd. Proximal algorithms.
+\emph{Foundations and Trends in Optimization}, 2014.
+\bibitem{triple} B.~Van Scoy, R.~A. Freeman and K.~M. Lynch.
+The fastest known globally convergent first-order method for minimizing
+strongly convex functions. \emph{IEEE Control Systems Letters}, 2018.
+\bibitem{svrg} R.~Johnson and T.~Zhang. Accelerating stochastic gradient
+descent using predictive variance reduction. \emph{NeurIPS}, 2013.
+\bibitem{adam} D.~P. Kingma and J.~Ba. Adam: A method for stochastic optimization.
+\emph{ICLR}, 2015.
+\end{thebibliography}
+\end{document}
