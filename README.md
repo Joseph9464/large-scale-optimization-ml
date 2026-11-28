@@ -4,8 +4,9 @@
 [![Pytest workflow](https://img.shields.io/badge/Tests-Pytest-3776AB)](.github/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/License-MIT-29704C)](LICENSE)
 
-Independent research portfolio project for the Master 2 in Mathematics and
-Applications, ACSYON track, University of Limoges. The library compares
+Independent research portfolio project by **ALLAGBE Obafèmi Joseph**,
+a Master 2 student in Mathematics and Applications in the ACSYON track at
+the University of Limoges. The library compares
 numerical methods under explicit assumptions, oracle budgets and numerical
 references.
 
