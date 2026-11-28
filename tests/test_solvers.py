@@ -165,3 +165,24 @@ def test_invalid_methods_and_nonfinite_gradient():
         )
     with pytest.raises(ValueError, match="strong_convexity"):
         triple_parameters(1, 2)
+
+
+def test_armijo_uses_safe_step_when_objective_decrease_is_unresolvable():
+    class ShiftedQuadratic:
+        dimension = 1
+
+        def value(self, point):
+            return float(1e16 + 5 * point[0] ** 2)
+
+        def gradient(self, point):
+            return 10 * point
+
+    run = solve_first_order(
+        ShiftedQuadratic(),
+        np.array([1e-4]),
+        method="armijo",
+        lipschitz=10,
+        max_iterations=2,
+    )
+    assert run.status == "converged"
+    np.testing.assert_allclose(run.solution, 0, atol=1e-15)

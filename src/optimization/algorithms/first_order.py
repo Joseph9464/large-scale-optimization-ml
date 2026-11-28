@@ -88,10 +88,22 @@ def solve_first_order(
                 baseline = history[-1].objective
                 for _ in range(80):
                     candidate = state - trial * gradient
-                    if np.all(np.isfinite(candidate)) and problem.value(candidate) <= (
-                        baseline - 1e-4 * trial * norm**2
-                    ):
-                        break
+                    if np.all(np.isfinite(candidate)):
+                        candidate_value = problem.value(candidate)
+                        if np.isfinite(candidate_value):
+                            decrease = baseline - candidate_value
+                            required = 1e-4 * trial * norm**2
+                            rounding = (
+                                4
+                                * np.finfo(float).eps
+                                * max(abs(baseline), abs(candidate_value))
+                            )
+                            if max(abs(decrease), required) <= rounding:
+                                # The descent lemma guarantees Armijo at 1/L.
+                                trial = 1 / lipschitz
+                                break
+                            if decrease >= required:
+                                break
                     trial *= 0.5
                 else:
                     status = "numerical_failure"
